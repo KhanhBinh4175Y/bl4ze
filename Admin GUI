@@ -1,0 +1,222 @@
+
+-- Simple Admin GUI
+-- Place in StarterPlayer > StarterPlayerScripts > LocalScript
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local flying = false
+local flyConnection
+local flyVelocity
+local flyGyro
+
+local speedValue = 50
+local jumpValue = 100
+
+local function getCharacter()
+    return player.Character or player.CharacterAdded:Wait()
+end
+
+local function getHumanoid()
+    return getCharacter():WaitForChild("Humanoid")
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AdminGui"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 230, 0, 300)
+main.Position = UDim2.new(0.5, -115, 0.5, -150)
+main.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+main.BorderSizePixel = 0
+main.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+title.Text = "  ADMIN PANEL"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.Parent = main
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 10)
+titleCorner.Parent = title
+
+local function createButton(text, position, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -20, 0, 40)
+    button.Position = position
+    button.BackgroundColor3 = Color3.fromRGB(55, 65, 100)
+    button.Text = text
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 14
+    button.BorderSizePixel = 0
+    button.Parent = main
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = button
+
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+-- Speed
+createButton("SPEED: 50", UDim2.new(0, 10, 0, 55), function()
+    local hum = getHumanoid()
+    hum.WalkSpeed = speedValue
+end)
+
+-- Jump
+createButton("JUMP: 100", UDim2.new(0, 10, 0, 105), function()
+    local hum = getHumanoid()
+    hum.UseJumpPower = true
+    hum.JumpPower = jumpValue
+end)
+
+-- Fly
+local flyButton
+
+local function stopFly()
+    flying = false
+
+    if flyConnection then
+        flyConnection:Disconnect()
+        flyConnection = nil
+    end
+
+    if flyVelocity then
+        flyVelocity:Destroy()
+        flyVelocity = nil
+    end
+
+    if flyGyro then
+        flyGyro:Destroy()
+        flyGyro = nil
+    end
+
+    flyButton.Text = "FLY: OFF"
+end
+
+local function startFly()
+    local character = getCharacter()
+    local root = character:WaitForChild("HumanoidRootPart")
+    local hum = character:WaitForChild("Humanoid")
+
+    flying = true
+
+    flyVelocity = Instance.new("BodyVelocity")
+    flyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+    flyVelocity.Velocity = Vector3.zero
+    flyVelocity.Parent = root
+
+    flyGyro = Instance.new("BodyGyro")
+    flyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+    flyGyro.P = 1e4
+    flyGyro.Parent = root
+
+    flyConnection = RunService.RenderStepped:Connect(function()
+        if not flying or not root.Parent then
+            stopFly()
+            return
+        end
+
+        local move = hum.MoveDirection
+        local vertical = 0
+
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then
+            vertical = 1
+        elseif UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
+            vertical = -1
+        end
+
+        flyVelocity.Velocity = move * 60 + Vector3.new(0, vertical * 60, 0)
+        flyGyro.CFrame = camera.CFrame
+    end)
+
+    flyButton.Text = "FLY: ON"
+end
+
+flyButton = createButton("FLY: OFF", UDim2.new(0, 10, 0, 155), function()
+    if flying then
+        stopFly()
+    else
+        startFly()
+    end
+end)
+
+-- Reset
+createButton("RESET CHARACTER", UDim2.new(0, 10, 0, 205), function()
+    getHumanoid().Health = 0
+end)
+
+-- Close / Open
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(0, 50, 0, 50)
+toggle.Position = UDim2.new(0, 15, 0.5, -25)
+toggle.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+toggle.Text = "ADMIN"
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.Font = Enum.Font.GothamBold
+toggle.TextSize = 12
+toggle.Parent = gui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(1, 0)
+toggleCorner.Parent = toggle
+
+toggle.MouseButton1Click:Connect(function()
+    main.Visible = not main.Visible
+end)
+
+-- Drag GUI
+local dragging = false
+local dragStart
+local startPos
+
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+print("Admin GUI Loaded!")
