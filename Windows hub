@@ -1,0 +1,58 @@
+
+@echo off
+title ROBLOX WINDOWS OPTIMIZER
+color 0B
+mode con: cols=80 lines=30
+
+:MENU
+cls
+echo ==================================================
+echo             ROBLOX WINDOWS OPTIMIZER
+echo ==================================================
+echo.
+echo [1] Clean Windows Temp
+echo [2] Flush DNS
+echo [3] Launch Roblox
+echo [4] System Information
+echo [5] Exit
+echo.
+set /p choice=Select an option: 
+
+if "%choice%"=="1" goto CLEAN
+if "%choice%"=="2" goto DNS
+if "%choice%"=="3" goto ROBLOX
+if "%choice%"=="4" goto INFO
+if "%choice%"=="5" exit
+goto MENU
+
+:CLEAN
+cls
+echo Cleaning temporary files...
+del /q /f "%TEMP%\*" 2>nul
+for /d %%D in ("%TEMP%\*") do rd /s /q "%%D" 2>nul
+echo.
+echo Temporary files cleanup completed.
+pause
+goto MENU
+
+:DNS
+cls
+echo Flushing DNS...
+ipconfig /flushdns
+echo.
+pause
+goto MENU
+
+:ROBLOX
+cls
+echo Launching Roblox...
+start "" "roblox:"
+timeout /t 3 >nul
+goto MENU
+
+:INFO
+cls
+systeminfo
+echo.
+pause
+goto MENU
